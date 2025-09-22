@@ -39,29 +39,49 @@ class HttpTest:
         self.ptjsonlib.add_node(json_node)
 
 
-    def _list_plugins(self, data: dict, id_key: str) -> None:
+    def _list_plugins(self, data: dict) -> None:
         """
         This method retrieves available plugins and their status, prints them out and adds them to the JSON output
         """
-        plugins = [plugin for plugin in data.get("status", {}).get("statuses", {}) if "plugin" in plugin.get(id_key, "name")]
+        status_object = data.get("status", {})
+        plugins = status_object.get("statuses", status_object.get("plugins", {}))
 
-        if plugins:
+        if plugins and type(plugins) == list:
+            id_key = "name" if plugins[0].get("name", "") else "id"
             ptprint(f"Found plugins:", "INFO", not self.args.json, indent=4)
             for plugin in plugins:
                 status = plugin.get('state', 'unknown')
                 name = plugin.get(id_key, "").replace("plugin:", "")
+                if "core:" in name:
+                    continue
                 self._add_to_json({"name": name, "status": status}, "swPlugin")
                 ptprint(f"Name: {name:<35} Status: {status:<15}", "INFO", not self.args.json, indent=8)
+
+        elif plugins and type(plugins) == dict:
+            ptprint(f"Found plugins:", "INFO", not self.args.json, indent=4)
+            for plugin in plugins.keys():
+                status = plugins.get(plugin, {}).get("level", "unknown")
+                self._add_to_json({"name": plugin, "status": status}, "swPlugin")
+                ptprint(f"Name: {plugin:<35} Status: {status:<15}", "INFO", not self.args.json, indent=8)
 
         else:
             ptprint(f"Could not retrieve available plugins", "OK", not self.args.json, indent=4)
 
 
-    def _list_core_plugins(self, data: dict, id_key: str) -> None:
+    def _list_core_plugins(self, data: dict) -> None:
         """
         This method retrieves available core plugins and their status, prints them out and adds them to the JSON output
         """
+        if cores := data.get("status", {}).get("core", {}):
+            for core in cores:
+                name = core
+                status = cores.get(core, {}).get("level", "unknown")
+                self._add_to_json({"id": name, "status": status}, "swCorePlugin")
+                ptprint(f"Name: {name:<35} Status: {status:<15}", "INFO",
+                        not self.args.json, indent=8)
+            return
 
+        id_key = "name" if data.get("status", {}).get("statuses", [{}])[0].get("name", "") else "id"
         cores = [core for core in data.get("status", {}).get("statuses", {}) if "core" in core.get(id_key, "")]
 
         if cores:
@@ -115,7 +135,10 @@ class HttpTest:
         """
         This method retrieves the Kibana version, prints it out and adds it to the JSON output
         """
-        version = data.get("version", {}).get("number", {})
+        version = data.get("version", {})
+
+        if type(version) == dict:
+            version = version.get("number", "")
 
         if version:
             self._add_to_json({"name": data.get("name", ""), "version": version}, "swKibana")
@@ -134,12 +157,12 @@ class HttpTest:
         If successful, it prints the information out and adds it to the JSON output.
         """
         try:
-            response = self.http_client.send_request(url=self.args.url+"api/status?v7format=true", method="GET", headers=self.args.headers, follow_redirects=False)
+            response = self.http_client.send_request(url=self.args.url+"api/status", method="GET", headers=self.args.headers, follow_redirects=False)
         except requests.exceptions.RequestException as error_msg:
             self.ptjsonlib.end_error(f"Error retrieving response", details=error_msg, condition=self.args.json)
 
         if response.status_code != HTTPStatus.OK:
-            ptprint("Could not reach /api/status?v7format=true endpoint", "OK", not self.args.json, indent=4)
+            ptprint("Could not reach /api/status endpoint", "OK", not self.args.json, indent=4)
             ptprint(f"Received response:\n{dumps(response.json(), indent=4)}", "ADDITIONS",
                     self.args.verbose, indent=4, colortext=True)
             return
@@ -150,11 +173,10 @@ class HttpTest:
             ptprint(f"Error communicating with API: {error_msg}", "ERROR", not self.args.json, indent=4)
             return
 
-        id_key = "name" if data.get("status", {}).get("statuses", {})[0].get("name", "") else "id"
 
         self._list_kbn_version(data)
-        self._list_core_plugins(data, id_key)
-        self._list_plugins(data, id_key)
+        self._list_core_plugins(data)
+        self._list_plugins(data)
         self._list_os_properties(data)
 
 
