@@ -36,12 +36,13 @@ class Vuln:
         """
         This method extracts the CVSS score from the JSON output provided by the NVD API
         """
-        cvss_data =  cve_data.get("cve", {}).get("metrics", {}).get("cvssMetricV31", [])
+        versions = ["31", "30", "2"]
 
-        if cvss_data:
-            for cvss_metric in cvss_data:
-                if "nvd" in cvss_metric.get("source", ""):
-                    return cvss_metric.get("cvssData", {}).get("baseScore", "?")
+        for version in versions:
+            if cvss_data := cve_data.get("cve", {}).get("metrics", {}).get(f"cvssMetricV{version}", []):
+                for cvss_metric in cvss_data:
+                    if "nvd" in cvss_metric.get("source", ""):
+                        return cvss_metric.get("cvssData", {}).get("baseScore", "?")
 
         return "?"
 
@@ -82,7 +83,13 @@ class Vuln:
             ptprint(f"Error communicating with API: {error_msg}", "ERROR", not self.args.json, indent=4)
             return ""
 
-        return data.get("version", {}).get("number", "")
+        version = data.get("version", {})
+
+        if type(version) == dict:
+            version = version.get("number", "")
+
+
+        return version
 
     def run(self) -> None:
         """
@@ -94,6 +101,11 @@ class Vuln:
         If we get a different HTTP response other than 200 OK, the test exits
         """
         kbn_version = self._get_kbn_version()
+
+        if not kbn_version:
+            ptprint(f"Could not get Kibana version", "ERROR", not self.args.json, indent=4)
+            return
+
         nvd_url = f"https://services.nvd.nist.gov/rest/json/cves/2.0?cpeName=cpe:2.3:a:elastic:Kibana:{kbn_version}&isVulnerable"
 
         try:
