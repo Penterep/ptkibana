@@ -53,10 +53,21 @@ class PtKibana:
         self.thread_local_stdout = ThreadLocalStdout(sys.stdout)
 
 
+    def _remove_ui_path(self) -> str:
+        idx = self.args.url.rfind("/app")
+
+        if idx != -1:
+            self.args.url = self.args.url[:idx+1]
+
+        return self.args.url
+
     def run(self) -> None:
         """Main method"""
 
         self._fetch_initial_response()
+
+        self.args.url = self._remove_ui_path()
+        ptprint(f"{self.args.url}", "INFO")
 
         tests = self.args.tests or _get_all_available_modules()
 
