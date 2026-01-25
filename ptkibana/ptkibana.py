@@ -29,15 +29,21 @@ from ptlibs.threads import ptthreads
 
 sys.path.append(__file__.rsplit("/", 1)[0])
 
-from _version import __version__
+try:
+    from _version import __version__
+    from modules.is_kibana import IsKibana
+    from helpers.helpers import Helpers
+    from helpers._thread_local_stdout import ThreadLocalStdout
+except ImportError:
+    from ptkibana._version import __version__
+    from ptkibana.modules.is_kibana import IsKibana
+    from ptkibana.helpers.helpers import Helpers
+    from ptkibana.helpers._thread_local_stdout import ThreadLocalStdout
+
 from ptlibs import ptjsonlib, ptprinthelper, ptmisclib, ptnethelper
 from ptlibs.ptprinthelper import ptprint
 from ptlibs.http.http_client import HttpClient
-from helpers.helpers import Helpers
 import requests
-from modules.is_kibana import IsKibana
-
-from helpers._thread_local_stdout import ThreadLocalStdout
 
 
 class PtKibana:
