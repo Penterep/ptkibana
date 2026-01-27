@@ -73,7 +73,6 @@ class PtKibana:
         self._fetch_initial_response()
 
         self.args.url = self._remove_ui_path()
-        ptprint(f"{self.args.url}", "INFO")
 
         tests = self.args.tests or _get_all_available_modules()
 
